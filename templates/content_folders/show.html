@@ -68,59 +68,19 @@
 
           {% if !torrents.is_empty() %}
             <div class="mb-4">
-              {% for torrent in torrents %}
-                {% if torrent.status == TorrentStatus::PendingValidation %}
-                  <div class="alert alert-warning mb-2">
-                    <div class="d-flex justify-content-between align-items-center">
-
-                      <p class="mb-0">
-                        <i class="me-2 fa fa-warning"></i>
-                        <strong>{{ torrent.name }}</strong> is waiting for download
-                      </p>
-            
-                      <div class="d-flex gap-2 align-items-center">
-                        <form method="POST" id="{{ torrent.id }}" class="mb-0" action="/torrents/{{ torrent.id }}/download" accept-charset="utf-8">
-                          <button type="submit" class="btn btn-success text-white" value="true" data-bs-toggle="tooltip" data-bs-title="Download">
-                            <i class="fa fa-download"></i>
-                          </button>
-                        </form>
-
-                        <div>
-                          <a class="btn btn-light" href="?moving_id={{ torrent.id }}" data-bs-toggle="tooltip" data-bs-title="Move in another folder">
-                            <i class="fa fa-arrows-alt"></i>
-                          </a>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                {% endif %}
+              {% for alert in alerts %}
+                {{ alert|safe }}
               {% endfor %}
             </div>
           {% endif %}
 
           <ul class="list-group">
             {% block system_list %}
-              {% for torrent in torrents %}
-                {% if let Ok(torrent_file_content) = torrent.torrent_contents() %}
-                  {% if torrent.status == TorrentStatus::PendingValidation %}
-                    <form method="POST" action="/torrents/{{ torrent.id }}/download" accept-charset="utf-8">
-                      {% for file in torrent_file_content %}
-                        {% include "torrent/item.html" %}
-                      {% endfor %}
-                    </form>
-                  {% else %}
-                    {% for file in torrent_content.get(torrent.id).unwrap() %}
-                      {% include "torrent/item.html" %}
-                    {% endfor %}
-                  {% endif %}
-                {% endif %}
+              {% for row in rows %}
+                {{ row|safe }}
               {% endfor %}
-            
-              {% for element in children %}
-                {% include "content_folders/item.html" %}
-              {% endfor %}
-              
-              {% if children.is_empty() && torrents.is_empty() %}
+
+              {% if rows.is_empty () %}
                 {% include "shared/empty_state.html" %}
               {% endif %}
             {% endblock system_list %}

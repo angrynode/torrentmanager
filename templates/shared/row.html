@@ -1,0 +1,37 @@
+<li class="list-group-item {{ self.selected() }} py-3">
+  {% if let Some(href) = self.href() %}
+  <a class="d-block text-decoration-none" href="{{ href }}">
+  {% endif %}
+  <div class="d-flex justify-content-between gap-4 align-items-center">
+    <div class="d-flex gap-3 align-items-center">
+      <i class="fa fa-{{ self.icon() }} text-info"></i>
+      <h5 class="mb-0">
+        {% match self %}
+        {% when Self::TorrentFile { form_id, status, id, .. } %}
+          {% if status == &TorrentStatus::PendingValidation %}
+            <input type="hidden" form="{{ form_id }}" name="file-id-source" value="{{ self.name() }}">
+            <input type="checkbox" form="{{ form_id }}" name="file-id-selected" value="true" checked>
+          {% endif %}
+        {% when Self::ContentFolder { .. } %}
+        {% endmatch %}
+
+        {{ self.name() }}
+      </h5>
+    </div>
+
+    <div>
+      <p class="mb-0 fst-italic">
+        {% match self.trailing() %}
+        {% when Trailing::Progress { sse_key } %}
+          <span sse-swap="{{ sse_key }}"></span>%
+        {% when Trailing::Chevron %}
+            <i class="fa fa-chevron-right"></i>
+        {% when Trailing::None %}
+        {% endmatch %}
+      </p>
+    </div>
+  </div>
+  {% if let Some(_href) = self.href() %}
+  </a>
+  {% endif %}
+</li>

@@ -3,6 +3,7 @@ use axum::routing::{get, post};
 use axum::serve::Listener;
 use static_serve::embed_assets;
 
+pub mod components;
 pub mod config;
 pub mod database;
 pub mod downloader;
