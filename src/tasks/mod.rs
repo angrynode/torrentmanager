@@ -5,6 +5,7 @@ use tokio::sync::mpsc;
 use crate::DatabaseOperator;
 use crate::state::AppState;
 
+pub mod downloader;
 pub mod importer;
 pub mod progress_tracker;
 pub mod resolver;
@@ -26,6 +27,7 @@ pub async fn start_background_tasks(state: &AppState, channels: DisjointBackgrou
     } = channels;
     let operator = DatabaseOperator::new(state.clone(), None);
 
+    start_downloader(operator.clone()).await;
     start_importer(operator).await;
     start_progress_tracker(state.torrent_client.clone(), progress_tracker_tx).await;
     start_resolver(state.clone(), resolver_rx).await;
@@ -33,6 +35,14 @@ pub async fn start_background_tasks(state: &AppState, channels: DisjointBackgrou
 
 async fn start_importer(operator: DatabaseOperator) {
     tokio::task::spawn(async move { importer::Importer::new(operator).serve().await });
+}
+
+async fn start_downloader(operator: DatabaseOperator) {
+    tokio::task::spawn(async move {
+        downloader::BackgroundDownloader::new(operator)
+            .serve()
+            .await
+    });
 }
 
 async fn start_progress_tracker(
