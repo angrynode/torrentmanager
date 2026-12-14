@@ -3,11 +3,8 @@ use hightorrent_api::{
     Api,
     hightorrent::{Torrent as ApiTorrent, TorrentID},
 };
-use jiff::{ToSpan, ZonedDateTime};
 use snafu::ErrorCompat;
 use snafu::prelude::*;
-use std::cmp::Ordering;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tokio::time::{Duration, sleep};
 use tracing::{Level, span};
@@ -18,6 +15,7 @@ use crate::database::{
     torrent::{Torrent as DBTorrent, TorrentError, TorrentStatus},
     torrent_content_file::{TorrentContentFile, TorrentContentFileError},
 };
+use crate::helpers::debouncer::*;
 
 #[derive(Debug, Snafu)]
 pub enum ImporterError {
@@ -77,99 +75,43 @@ pub struct ImportTarget {
 pub struct Importer {
     db: DatabaseOperator,
     /// Keep track of when a torrent missing in the backend was last logged, to avoid log spam.
-    not_in_api: HashMap<TorrentID, ZonedDateTime>,
+    not_in_api: DebouncedErrorMap<TorrentID>,
     /// Likewise with torrents missing in the DB
-    not_in_db: HashMap<TorrentID, ZonedDateTime>,
+    not_in_db: DebouncedErrorMap<TorrentID>,
     /// Keep track of previous DB/backend error to avoid log spam
-    ///
-    /// This only lists "global" error preventing to compute the list
-    /// of torrents to import.
-    previous_error: Option<ZonedDateTime>,
-    /// Keep track of failed imports so they are only tried once every hour,
-    /// but can be in the future queried for diagnostics.
-    failed_imports: HashMap<TorrentID, ZonedDateTime>,
+    error: DebouncedError,
+    /// Keep track of failed imports to avoid log spam
+    failed_imports: DebouncedErrorMap<TorrentID>,
 }
 
 impl Importer {
     pub fn new(db: DatabaseOperator) -> Self {
         Self {
             db,
-            not_in_api: HashMap::new(),
-            not_in_db: HashMap::new(),
-            previous_error: None,
-            failed_imports: HashMap::new(),
+            not_in_api: DebouncedErrorMap::hours(1),
+            not_in_db: DebouncedErrorMap::hours(1),
+            error: DebouncedError::hours(1),
+            failed_imports: DebouncedErrorMap::hours(1),
         }
-    }
-
-    fn set_previous_error(&mut self, e: ImporterError, now: ZonedDateTime) {
-        let mut msg = e.to_string();
-        for source in ErrorCompat::iter_chain(&e) {
-            msg.push_str(&format!("\n  -> {source}"));
-        }
-        tracing::error!("{msg}");
-        self.previous_error = Some(now);
     }
 
     pub async fn serve(&mut self) {
         loop {
-            let import_targets = match self.list_import_targets().await {
-                Ok(targets) => {
-                    if self.previous_error.is_some() {
-                        tracing::info!(
-                            "DB and torrent backend are reachable again, resuming imports…"
-                        );
-                        self.previous_error = None;
-                    }
-                    targets
-                }
-                Err(e) => {
-                    let now = ZonedDateTime::now();
-                    match &self.previous_error {
-                        Some(prev)
-                            if Some(Ordering::Greater) == (&now - prev).compare(1.hours()).ok() =>
-                        {
-                            self.set_previous_error(e, now);
-                        }
-                        None => {
-                            self.set_previous_error(e, now);
-                        }
-                        _ => {}
-                    }
-
-                    sleep(Duration::from_secs(10)).await;
-                    continue;
-                }
+            let res = self.list_import_targets().await;
+            let Some(import_targets) = debounce_error!(
+                &mut self.error,
+                res,
+                "DB and torrent backend are reachable again"
+            ) else {
+                sleep(Duration::from_secs(10)).await;
+                continue;
             };
 
             // Import specific torrents
             for target in import_targets {
-                let now = ZonedDateTime::now();
-                if let Some(prev) = self.failed_imports.get(&target.api_torrent.id)
-                    && Some(Ordering::Less) == (&now - prev).compare(1.hours()).ok()
-                {
-                    // Already failed less than 1 hour ago
-                    continue;
-                }
-
                 let torrent_id = target.api_torrent.id.clone();
-                let torrent_name = target.db_torrent.name.clone();
-                let torrent_db_id = target.db_torrent.id;
-                match self.import_target(target).await {
-                    Ok(()) => {
-                        let _ = self.failed_imports.remove(&torrent_id);
-                    }
-                    Err(e) => {
-                        let mut msg = format!(
-                            "Failed to import torrent `{}` (ID {})",
-                            torrent_name, torrent_db_id
-                        );
-                        for source in ErrorCompat::iter_chain(&e) {
-                            msg.push_str(&format!("\n  -> {source}"));
-                        }
-                        tracing::error!("{msg}");
-                        self.failed_imports.insert(torrent_id, now);
-                    }
-                }
+                let res = self.import_target(target).await;
+                let _ = debounce_error!(&mut self.failed_imports, torrent_id, res);
             }
 
             sleep(Duration::from_secs(10)).await
@@ -200,7 +142,13 @@ impl Importer {
             })
             .cloned()
             .collect();
-        self.update_not_in_api(not_in_api);
+        for db_torrent in self.not_in_api.debounce_many_manual(&not_in_api) {
+            tracing::error!(
+                "DB torrent `{}` (ID {}) is not in the torrent backend API.",
+                db_torrent.name,
+                db_torrent.id
+            );
+        }
         let not_in_db: Vec<ApiTorrent> = (&api_torrents)
             .into_iter()
             .filter(|api_torrent| {
@@ -211,7 +159,9 @@ impl Importer {
             })
             .cloned()
             .collect();
-        self.update_not_in_db(not_in_db);
+        for api_torrent in self.not_in_db.debounce_many_manual(&not_in_db) {
+            tracing::error!("API torrent `{}` is not in the database.", api_torrent.name);
+        }
 
         let targets = db_torrents.into_iter().filter_map(|db_torrent| {
             if let Some(api_torrent) = (&api_torrents).into_iter().find(|api_torrent| api_torrent.id.as_str() == db_torrent.torrent_id)
@@ -303,54 +253,7 @@ impl Importer {
         Ok(src)
     }
 
-    pub fn update_not_in_api(&mut self, not_in_api: Vec<DBTorrent>) {
-        let now = ZonedDateTime::now();
-        let mut map = HashMap::new();
-
-        for db_torrent in not_in_api {
-            let torrent_id = db_torrent.torrent_id();
-            map.insert(torrent_id.clone(), now.clone());
-
-            if let Some(prev) = self.not_in_api.get(&torrent_id)
-                && Some(Ordering::Less) == (&now - prev).compare(1.hours()).ok()
-            {
-                // Already been logged less than 1 hour ago, keep the previous timestamp
-                map.insert(torrent_id.clone(), prev.clone());
-                continue;
-            }
-
-            tracing::error!(
-                "DB torrent `{}` (ID {}) is not in the torrent backend API.",
-                db_torrent.name,
-                db_torrent.id
-            );
-        }
-
-        self.not_in_api = map;
-    }
-
-    pub fn update_not_in_db(&mut self, not_in_db: Vec<ApiTorrent>) {
-        let now = ZonedDateTime::now();
-        let mut map = HashMap::new();
-
-        for api_torrent in not_in_db {
-            map.insert(api_torrent.id.clone(), now.clone());
-
-            if let Some(prev) = self.not_in_db.get(&api_torrent.id)
-                && Some(Ordering::Less) == (&now - prev).compare(1.hours()).ok()
-            {
-                // Already been logged less than 1 hour ago, keep the previous timestamp
-                map.insert(api_torrent.id.clone(), prev.clone());
-                continue;
-            }
-
-            tracing::error!("API torrent `{}` is not in the database.", api_torrent.name);
-        }
-
-        self.not_in_db = map;
-    }
-
-    pub async fn import_target(&mut self, target: ImportTarget) -> Result<(), ImporterError> {
+    pub async fn import_target(&self, target: ImportTarget) -> Result<(), ImporterError> {
         let ImportTarget {
             api_torrent,
             db_torrent,
@@ -744,23 +647,4 @@ async fn symlink_recursive(
     }
 
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use jiff::{ToSpan, ZonedDateTime};
-    use std::assert_matches;
-    use std::cmp::Ordering;
-
-    #[test]
-    fn friendly_jiff_reminder() {
-        // Just a friendly reminder of how comparisons work with jiff
-        let now = ZonedDateTime::now();
-        let in_two_hours = &now + 2.hours();
-
-        assert_matches!(
-            (&in_two_hours - &now).compare(1.hours()),
-            Ok(Ordering::Greater)
-        );
-    }
 }
