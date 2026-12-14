@@ -13,6 +13,7 @@ use crate::tasks::resolver::ResolverAction;
 
 mod context;
 pub use context::AppStateContext;
+pub mod debouncer;
 pub mod error;
 pub mod flash_message;
 pub mod free_space;
