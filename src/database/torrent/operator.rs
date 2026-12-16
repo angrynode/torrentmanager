@@ -426,4 +426,16 @@ impl TorrentOperator<'_> {
             .torrent_download_dir
             .join(torrent.torrent_id().as_str())
     }
+
+    /// Fetch torrent list from torrent DB
+    pub async fn list_with_torrent_content_file(&self) -> Result<Vec<Torrent>, TorrentError> {
+        let list = Torrent::all()
+            .order_by(Torrent::fields().id().desc())
+            .include(Torrent::fields().torrent_content_files())
+            .exec(&mut self.db().clone())
+            .await
+            .context(DBSnafu)?;
+
+        Ok(list)
+    }
 }

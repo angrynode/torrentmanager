@@ -1,0 +1,22 @@
+<div class="filters d-flex align-items-center gap-3 flex-wrap">
+  <a class="filter-item {% if filter == TorrentListFilter::Everything %}filter-item--active{% endif %}" href="/torrents/list/everything">
+    <span>All ({{ torrent_list.counter.everything }})</span>
+  </a>
+
+  <a class="filter-item {% if filter == TorrentListFilter::Resolving %}filter-item--active{% endif %}" href="/torrents/list/resolving">
+    <span>Resolving ({{ torrent_list.counter.resolving}})</span>
+  </a>
+
+  <a class="filter-item {% if filter == TorrentListFilter::PendingValidation %}filter-item--active{% endif %}" href="/torrents/list/pending-validation">
+    <span>Pending ({{ torrent_list.counter.pending_validation}})</span>
+  </a>
+
+  <a class="filter-item {% if filter == TorrentListFilter::Downloading %}filter-item--active{% endif %}" href="/torrents/list/downloading">
+    <span>Downloading ({{ torrent_list.counter.downloading}})</span>
+  </a>
+
+  <a class="filter-item {% if filter == TorrentListFilter::Imported %}filter-item--active{% endif %}" href="/torrents/list/imported">
+    <span>Imported ({{ torrent_list.counter.imported }})</span>
+  </a>
+</div>
+

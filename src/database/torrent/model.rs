@@ -1,6 +1,9 @@
 use hightorrent_api::hightorrent::{MagnetLink, TorrentFile, TorrentID};
 
 use crate::database::content_folder::ContentFolder;
+use crate::{
+    components::theme::BootstrapVariant, database::torrent_content_file::TorrentContentFile,
+};
 
 /// A category to store associated files.
 ///
@@ -22,6 +25,8 @@ pub struct Torrent {
     #[belongs_to]
     pub content_folder: ContentFolder,
     pub status: TorrentStatus,
+    #[has_many]
+    pub torrent_content_files: toasty::Deferred<Vec<TorrentContentFile>>,
 }
 
 impl Torrent {
@@ -49,6 +54,29 @@ impl Torrent {
     > {
         self.parsed_torrent_file().map(|t| t.files())
     }
+
+    /// get files according to TorrentStatus (from backend before downloading and then from DB)
+    pub fn files(&self) -> Vec<ContentFile> {
+        match self.status {
+            // when resolving, no files yet
+            TorrentStatus::Resolving => vec![],
+            // when Pending, it's file from hightorrent
+            TorrentStatus::PendingValidation => {
+                if let Some(Ok(files)) = self.parsed_torrent_file_files() {
+                    files.into_iter().map(ContentFile::from).collect()
+                } else {
+                    vec![]
+                }
+            }
+            // In other status, it's file from DB (TorrentContentFile)
+            TorrentStatus::Downloading | TorrentStatus::Imported => self
+                .torrent_content_files
+                .get()
+                .iter()
+                .map(|file| ContentFile::from(file.clone()))
+                .collect(),
+        }
+    }
 }
 
 /// The status of a torrent during the import pipeline, from
@@ -74,10 +102,40 @@ impl TorrentStatus {
             Self::Imported => "",
         }
     }
+
+    pub fn bootstrap_variant(&self) -> BootstrapVariant {
+        match self {
+            Self::Resolving => BootstrapVariant::Light,
+            Self::PendingValidation => BootstrapVariant::Dark,
+            Self::Downloading => BootstrapVariant::Info,
+            Self::Imported => BootstrapVariant::Success,
+        }
+    }
 }
 
 impl std::fmt::Display for TorrentStatus {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}", self)
+    }
+}
+
+#[derive(Clone, Debug)]
+/// All Files inside Torrent from DB or Hightorrent according to TorrentStatus
+pub enum ContentFile {
+    /// File from backend (Qbittorrent or other client)
+    Backend(hightorrent_api::hightorrent::TorrentContent),
+    /// File from DB
+    DB(Box<TorrentContentFile>),
+}
+
+impl From<TorrentContentFile> for ContentFile {
+    fn from(torrent_content_file: TorrentContentFile) -> Self {
+        Self::DB(Box::new(torrent_content_file))
+    }
+}
+
+impl From<hightorrent_api::hightorrent::TorrentContent> for ContentFile {
+    fn from(torrent_content: hightorrent_api::hightorrent::TorrentContent) -> Self {
+        Self::Backend(torrent_content)
     }
 }

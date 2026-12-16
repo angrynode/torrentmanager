@@ -1,8 +1,8 @@
+use askama::Template;
+use askama_web::WebTemplate;
 use std::convert::Infallible;
 use std::time::Duration;
 
-use askama::Template;
-use askama_web::WebTemplate;
 use async_stream::try_stream;
 use axum::extract::{Form, Path};
 use axum::response::sse::Event;
@@ -20,8 +20,8 @@ use std::collections::HashMap;
 use std::str::FromStr;
 
 use crate::database::content_folder::FolderView;
-use crate::database::torrent::Torrent;
 use crate::helpers::normalized_path::NormalizedPathRelative;
+use crate::helpers::torrent_list::{TorrentListFilter, TorrentListView};
 use crate::routes::content_folder::ContentFolderShowTemplate;
 use crate::state::flash_message::{FallibleTemplate, FlashRedirect, OperationStatus, StatusCookie};
 use crate::state::{AppStateContext, error::*};
@@ -70,7 +70,11 @@ pub async fn upload_torrent(
         jar,
         "The torrent has been uploaded and is now awaiting confirmation".to_string(),
     );
-    Ok(status.redirect("/torrent").into_response())
+
+    // Should not fail
+    let redirection_path = format!("/folders/{}", view.folder.unwrap().id);
+
+    Ok(status.redirect(&redirection_path).into_response())
 }
 
 pub async fn upload_magnet(
@@ -100,30 +104,6 @@ pub async fn upload_magnet(
         "The magnet has been uploaded and is now resolving".to_string(),
     );
     Ok(status.redirect("/torrent").into_response())
-}
-
-#[derive(Template, WebTemplate)]
-#[template(path = "torrent/list.html")]
-pub struct TorrentListTemplate {
-    /// Global application state (errors/warnings)
-    pub state: AppStateContext,
-    /// Torrents stored in database
-    pub torrents: Vec<Torrent>,
-}
-
-pub async fn list(context: AppStateContext) -> Result<TorrentListTemplate, AppStateError> {
-    let torrents = context
-        .db
-        .torrent()
-        .list()
-        .await
-        .boxed()
-        .context(OtherSnafu)?;
-
-    Ok(TorrentListTemplate {
-        state: context,
-        torrents,
-    })
 }
 
 #[derive(Debug, Deserialize)]
@@ -283,4 +263,29 @@ pub async fn progress_tracker_sse(
             .interval(Duration::from_secs(25))
             .text("keep-alive-text"),
     )
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "torrent/list.html")]
+pub struct TorrentListTemplate {
+    /// Global application state (errors/warnings)
+    state: AppStateContext,
+    /// Specific context for torrent lists.
+    torrent_list: TorrentListView,
+    // Filter object
+    filter: TorrentListFilter,
+}
+
+pub async fn list(
+    context: AppStateContext,
+    Path(view_request): Path<TorrentListFilter>,
+) -> Result<TorrentListTemplate, AppStateError> {
+    // Failing to load the TorrentListView is a fatal error
+    let view = TorrentListView::load(view_request.clone(), &context).await?;
+
+    Ok(TorrentListTemplate {
+        state: context,
+        filter: view_request,
+        torrent_list: view,
+    })
 }
