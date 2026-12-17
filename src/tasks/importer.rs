@@ -8,7 +8,7 @@ use snafu::ErrorCompat;
 use snafu::prelude::*;
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use tokio::time::{Duration, sleep};
 use tracing::{Level, span};
 
@@ -18,6 +18,7 @@ use crate::database::{
     torrent::{Torrent as DBTorrent, TorrentError, TorrentStatus},
     torrent_content_file::{TorrentContentFile, TorrentContentFileError},
 };
+use crate::helpers::fs_entry::{FSEntry, FSEntryError, FSEntryInfo};
 
 #[derive(Debug, Snafu)]
 pub enum ImporterError {
@@ -420,90 +421,6 @@ impl Importer {
 
         Ok(())
     }
-}
-
-#[derive(Debug, Snafu)]
-pub enum FSEntryError {
-    #[snafu(display("Failed to read `{path}`"))]
-    IO {
-        path: Utf8PathBuf,
-        source: std::io::Error,
-    },
-    #[snafu(display("Invalid UTF-8 path: `{}`", path.display()))]
-    Unicode { path: PathBuf },
-    #[snafu(display("Invalid symlink `{path}` contains non-UTF-8 destination: `{}`", link.display()))]
-    UnicodeSymlink { path: Utf8PathBuf, link: PathBuf },
-}
-
-#[derive(Debug)]
-pub struct FSEntry {
-    pub file_name: String,
-    pub path: Utf8PathBuf,
-    pub info: FSEntryInfo,
-}
-
-impl FSEntry {
-    pub async fn from<T: AsRef<Path>>(path: T) -> Result<Self, FSEntryError> {
-        Self::from_path(path.as_ref()).await
-    }
-
-    async fn from_path(path: &Path) -> Result<Self, FSEntryError> {
-        let path = match Utf8PathBuf::from_path_buf(path.to_path_buf()) {
-            Ok(p) => p,
-            Err(p) => return Err(FSEntryError::Unicode { path: p }),
-        };
-
-        // Query metadata without traversing symlinks, because we're precisely
-        // checking if we have a symlink.
-        let metadata = tokio::fs::symlink_metadata(&path)
-            .await
-            .context(IOSnafu { path: path.clone() })?;
-
-        // Since an FSEntry is built from iterating over a folder, i don't
-        // think there could be a case where the name is None.
-        let file_name = path.file_name().unwrap().to_string();
-
-        if metadata.is_file() {
-            return Ok(Self {
-                file_name,
-                path,
-                info: FSEntryInfo::File,
-            });
-        }
-
-        if metadata.is_dir() {
-            return Ok(Self {
-                file_name,
-                path,
-                info: FSEntryInfo::Folder,
-            });
-        }
-
-        // `path` is a symlink at this point
-        let link = tokio::fs::read_link(&path)
-            .await
-            .context(IOSnafu { path: path.clone() })?;
-
-        let link = match Utf8PathBuf::from_path_buf(link.clone()) {
-            Ok(p) => p,
-            Err(p) => {
-                return Err(FSEntryError::UnicodeSymlink { path, link: p });
-            }
-        };
-
-        Ok(Self {
-            file_name,
-            path,
-            info: FSEntryInfo::SymlinkTo(link),
-        })
-    }
-}
-
-#[derive(Debug)]
-pub enum FSEntryInfo {
-    Folder,
-    File,
-    SymlinkTo(Utf8PathBuf),
 }
 
 #[derive(Debug, Snafu)]

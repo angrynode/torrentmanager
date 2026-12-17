@@ -11,7 +11,11 @@ use crate::database::{
 #[template(path = "content_folders/entry.html")]
 pub enum Entry {
     /// It's an folder who savec in the database
-    ContentFolder { id: u64, name: String, href: String },
+    ContentFolder {
+        id: u64,
+        name: String,
+        href: String,
+    },
     /// a file of a torrent already saved in DB
     TorrentContentFile {
         id: u64,
@@ -33,6 +37,12 @@ pub enum Entry {
         /// file index used for selected file
         internal_id: u32,
     },
+    UntrackedFolder {
+        name: String,
+    },
+    UntrackedFile {
+        name: String,
+    },
 }
 
 /// The right side of the component
@@ -43,6 +53,7 @@ pub enum Trailing {
     },
     /// Show chevron
     Chevron,
+    Warning,
     None,
 }
 
@@ -91,6 +102,8 @@ impl Entry {
             Self::ContentFolder { name, .. }
             | Self::TorrentContentFile { name, .. }
             | Self::TorrentContent { name, .. } => name,
+            Self::UntrackedFolder { name, .. } => name,
+            Self::UntrackedFile { name, .. } => name,
         }
     }
 
@@ -99,6 +112,8 @@ impl Entry {
             Self::ContentFolder { .. } => "folder",
             Self::TorrentContentFile { .. } => "file-o",
             Self::TorrentContent { .. } => "file-o",
+            Self::UntrackedFolder { .. } => "folder",
+            Self::UntrackedFile { .. } => "file-o",
         }
     }
 
@@ -110,6 +125,8 @@ impl Entry {
             Self::TorrentContentFile { status, .. } => status.list_group_item_class(),
             Self::ContentFolder { .. } => "",
             Self::TorrentContent { .. } => "",
+            Self::UntrackedFolder { .. } => "list-group-item-warning",
+            Self::UntrackedFile { .. } => "list-group-item-warning",
         }
     }
 
@@ -125,6 +142,8 @@ impl Entry {
             Self::ContentFolder { .. } => Trailing::Chevron,
             Self::TorrentContentFile { .. } => Trailing::None,
             Self::TorrentContent { .. } => Trailing::None,
+            Self::UntrackedFolder { .. } => Trailing::Warning,
+            Self::UntrackedFile { .. } => Trailing::Warning,
         }
     }
 
@@ -135,6 +154,8 @@ impl Entry {
             Self::ContentFolder { href, .. } => Some(href.to_string()),
             Self::TorrentContentFile { .. } => None,
             Self::TorrentContent { .. } => None,
+            Self::UntrackedFolder { .. } => None,
+            Self::UntrackedFile { .. } => None,
         }
     }
 }

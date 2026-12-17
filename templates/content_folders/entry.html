@@ -12,7 +12,7 @@
             <input type="hidden" form="{{ form_id }}" name="file-{{ internal_id }}-source" value="{{ self.name() }}">
             <input type="checkbox" form="{{ form_id }}" name="file-{{ internal_id }}-selected" value="true" checked>
           {% endif %}
-        {% when Self::ContentFolder { .. } | Self::TorrentContentFile { .. } %}
+        {% when Self::ContentFolder { .. } | Self::TorrentContentFile { .. } | Self::UntrackedFolder { .. } | Self::UntrackedFile { .. } %}
         {% endmatch %}
 
         {{ self.name() }}
@@ -26,6 +26,8 @@
           <span sse-swap="{{ sse_key }}"></span>%
         {% when Trailing::Chevron %}
             <i class="fa fa-chevron-right"></i>
+        {% when Trailing::Warning %}
+            <i class="fa fa-warning"></i>
         {% when Trailing::None %}
         {% endmatch %}
       </p>

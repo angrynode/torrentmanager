@@ -123,4 +123,13 @@ impl ContentFolderOperator<'_> {
         Ok(content_folder
             .path_from_list(self.state.config.media_dir.as_path(), &self.list().await?))
     }
+
+    pub async fn top_level_folders(&self) -> Result<Vec<ContentFolder>, ContentFolderError> {
+        Ok(self
+            .list()
+            .await?
+            .into_iter()
+            .filter(|folder| folder.parent_id.is_none())
+            .collect())
+    }
 }
