@@ -1,4 +1,8 @@
-use hightorrent_api::hightorrent::{MagnetLink, TorrentFile, TorrentID};
+use camino::Utf8PathBuf;
+use hightorrent_api::{
+    Api,
+    hightorrent::{MagnetLink, TorrentFile, TorrentID},
+};
 use snafu::prelude::*;
 
 use std::ops::Deref;
@@ -6,7 +10,9 @@ use std::ops::Deref;
 use crate::database::content_folder::ContentFolder;
 use crate::database::operation::Table;
 use crate::database::operator::{DatabaseOperator, TableOperator};
+use crate::database::torrent_content_file::TorrentContentFile;
 use crate::resolver::ResolverAction;
+use crate::routes::torrent::DownloadValidationValue;
 
 use super::*;
 
@@ -327,5 +333,97 @@ impl TorrentOperator<'_> {
         }
 
         Ok(torrent)
+    }
+
+    /// Start the torrent download in the backend client.
+    ///
+    /// This method will:
+    ///
+    /// - Update the [`Torrent`] to [`TorrentStatus::Downloading`] and
+    ///   save the requested file selection [`DownloadValidationValue`] as [`TorrentContentFile`]
+    ///   in a single transaction
+    /// - Send the torrent for the backend to download, if it's not already there
+    ///
+    /// This method errors if:
+    ///
+    /// - the magnet is still resolving
+    /// - the torrent has already been validated
+    ///
+    /// TODO: the Downloader should run in the background and check that the torrent is indeed
+    ///       running in the backend, and if not add it again. Otherwise, we may "lose" torrents
+    ///       if the backend was not running, or if torrentmanager is stopped in the middle
+    ///       of this operation.
+    pub async fn start_download(
+        &mut self,
+        torrent: &mut Torrent,
+        validation_values: Vec<DownloadValidationValue>,
+    ) -> Result<(), DownloaderError> {
+        let torrent_path = self.torrent_path(torrent);
+
+        let torrent_file = match torrent.status {
+            TorrentStatus::PendingValidation => torrent.parsed_torrent_file().unwrap(),
+            TorrentStatus::Resolving => {
+                return Err(DownloaderError::NotResolved {
+                    name: torrent.name.clone(),
+                });
+            }
+            TorrentStatus::Downloading | TorrentStatus::Imported => {
+                return Err(DownloaderError::AlreadyValidated {
+                    name: torrent.name.clone(),
+                });
+            }
+        };
+
+        let mut db = self.state.database.clone();
+        let mut tx = db.transaction().await.context(DatabaseSnafu)?;
+
+        toasty::update!(torrent {
+            status: TorrentStatus::Downloading
+        })
+        .exec(&mut tx)
+        .await
+        .context(DatabaseSnafu)?;
+
+        for content_file in validation_values {
+            toasty::create!(TorrentContentFile {
+                selected: content_file.selected,
+                source: content_file.source,
+                dest: content_file.dest.map(Into::into),
+                torrent_id: torrent.id,
+            })
+            .exec(&mut tx)
+            .await
+            .context(DatabaseSnafu)?;
+        }
+
+        tx.commit().await.context(DatabaseSnafu)?;
+
+        if self
+            .state
+            .torrent_client
+            .get(&torrent_file.id().into())
+            .await
+            .context(BackendSnafu)?
+            .is_none()
+        {
+            self.state
+                .torrent_client
+                .add()
+                .save_path(torrent_path.as_str())
+                .torrent(torrent_file)
+                .send()
+                .await
+                .context(BackendSnafu)?;
+        }
+
+        Ok(())
+    }
+
+    /// Create Torrent path from config and infohash
+    fn torrent_path(&self, torrent: &Torrent) -> Utf8PathBuf {
+        self.state
+            .config
+            .torrent_download_dir
+            .join(torrent.torrent_id().as_str())
     }
 }

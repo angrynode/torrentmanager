@@ -31,3 +31,16 @@ pub enum TorrentError {
         source: hightorrent_api::hightorrent::TorrentFileError,
     },
 }
+
+#[derive(Debug, Snafu)]
+#[snafu(visibility(pub))]
+pub enum DownloaderError {
+    #[snafu(display("Failed to download the torrent in the Bittorrent backend"))]
+    Backend { source: hightorrent_api::ApiError },
+    #[snafu(display("The magnet `{name}` hasn't been resolved yet"))]
+    NotResolved { name: String },
+    #[snafu(display("The torrent `{name}` has already been validated"))]
+    AlreadyValidated { name: String },
+    #[snafu(display("Failed to save torrent state to DB"))]
+    Database { source: toasty::Error },
+}

@@ -21,7 +21,6 @@ use std::str::FromStr;
 
 use crate::database::content_folder::FolderView;
 use crate::database::torrent::Torrent;
-use crate::downloader::Downloader;
 use crate::extractors::normalized_path::NormalizedPathRelative;
 use crate::routes::content_folder::ContentFolderShowTemplate;
 use crate::state::flash_message::{FallibleTemplate, FlashRedirect, OperationStatus, StatusCookie};
@@ -225,8 +224,10 @@ pub async fn download(
         }
     };
 
-    Downloader::new(context.state, &mut torrent, validation_values)
-        .download()
+    context
+        .db
+        .torrent()
+        .start_download(&mut torrent, validation_values)
         .await
         .context(TorrentDownloadSnafu)?;
 
