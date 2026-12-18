@@ -3,11 +3,11 @@ use snafu::prelude::*;
 use std::collections::HashMap;
 
 use crate::components::alert::{Actions, Alert, AlertButton};
+use crate::components::entry::Entry;
 use crate::components::theme::BootstrapVariant;
 use crate::database::content_folder::ContentFolderError;
 use crate::database::torrent::{Torrent, TorrentError, TorrentStatus};
 use crate::database::torrent_content_file::{TorrentContentFile, TorrentContentFileError};
-use crate::routes::entry::Entry;
 
 use super::*;
 
