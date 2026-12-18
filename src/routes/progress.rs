@@ -3,7 +3,7 @@ use askama_web::WebTemplate;
 use axum::extract::Path;
 use hightorrent_api::hightorrent::{SingleTarget, Torrent, TorrentContent};
 
-use crate::extractors::torrent_list::{
+use crate::helpers::torrent_list::{
     TorrentListCounter, TorrentListFilter, TorrentListView, TorrentListViewRequest,
 };
 use crate::state::{AppStateContext, error::AppStateError};

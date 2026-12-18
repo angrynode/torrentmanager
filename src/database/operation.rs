@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::database::content_folder;
 use crate::database::torrent;
 use crate::database::torrent_content_file;
-use crate::extractors::user::User;
+use crate::helpers::user::User;
 
 /// Type of operation applied to the database.
 #[derive(Clone, Debug, Display, Serialize, Deserialize)]

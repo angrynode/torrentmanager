@@ -6,7 +6,7 @@ use tokio::sync::broadcast;
 use tokio::sync::mpsc;
 
 use crate::config::AppConfig;
-use crate::extractors::user::User;
+use crate::helpers::user::User;
 use crate::tasks::DisjointBackgroundChannels;
 use crate::tasks::progress_tracker::ProgressTrackerMessage;
 use crate::tasks::resolver::ResolverAction;

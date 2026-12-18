@@ -132,7 +132,7 @@ mod tests {
     use super::*;
     use crate::database::content_folder::ContentFolderOperation;
     use crate::database::operation::*;
-    use crate::extractors::user::User;
+    use crate::helpers::user::User;
 
     #[tokio::test]
     async fn many_writers() {

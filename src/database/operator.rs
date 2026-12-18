@@ -6,7 +6,7 @@ use crate::database::content_folder::ContentFolderOperator;
 use crate::database::operation::{Operation, OperationLog, OperationType, Table};
 use crate::database::torrent::TorrentOperator;
 use crate::database::torrent_content_file::TorrentContentFileOperator;
-use crate::extractors::user::User;
+use crate::helpers::user::User;
 use crate::state::AppState;
 use crate::state::logger::LoggerError;
 

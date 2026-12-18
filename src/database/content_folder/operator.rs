@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use crate::database::operation::Table;
 use crate::database::operator::{DatabaseOperator, TableOperator};
-use crate::extractors::normalized_path::NormalizedPathComponent;
+use crate::helpers::normalized_path::NormalizedPathComponent;
 
 use super::*;
 

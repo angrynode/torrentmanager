@@ -21,7 +21,7 @@ use std::str::FromStr;
 
 use crate::database::content_folder::FolderView;
 use crate::database::torrent::Torrent;
-use crate::extractors::normalized_path::NormalizedPathRelative;
+use crate::helpers::normalized_path::NormalizedPathRelative;
 use crate::routes::content_folder::ContentFolderShowTemplate;
 use crate::state::flash_message::{FallibleTemplate, FlashRedirect, OperationStatus, StatusCookie};
 use crate::state::{AppStateContext, error::*};

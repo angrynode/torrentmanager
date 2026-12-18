@@ -1,5 +1,5 @@
 use crate::database::torrent::Torrent;
-use crate::extractors::normalized_path::NormalizedPathRelative;
+use crate::helpers::normalized_path::NormalizedPathRelative;
 
 /// A content file downloaded from a torrent.
 ///

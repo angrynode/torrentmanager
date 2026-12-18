@@ -1,7 +1,7 @@
 use camino::{Utf8Path, Utf8PathBuf};
 
 use crate::database::torrent::Torrent;
-use crate::extractors::normalized_path::NormalizedPathComponent;
+use crate::helpers::normalized_path::NormalizedPathComponent;
 
 /// A content folder to store associated files.
 ///
