@@ -7,7 +7,6 @@ pub mod components;
 pub mod config;
 pub mod database;
 pub mod helpers;
-pub mod middleware;
 pub mod routes;
 pub mod state;
 pub mod tasks;
@@ -54,7 +53,7 @@ pub fn router(state: state::AppState) -> Router {
         // Register static assets routes
         .nest("/assets", static_router())
         // Insert request timing
-        .layer(axum::middleware::from_fn(middleware::timing::add_timing))
+        .layer(axum::middleware::from_fn(helpers::timing::add_timing))
         // Allow to access global AppState from routes
         .with_state(state)
 }
