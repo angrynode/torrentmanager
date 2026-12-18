@@ -11,8 +11,8 @@ use crate::database::content_folder::ContentFolder;
 use crate::database::operation::Table;
 use crate::database::operator::{DatabaseOperator, TableOperator};
 use crate::database::torrent_content_file::TorrentContentFile;
-use crate::resolver::ResolverAction;
 use crate::routes::torrent::DownloadValidationValue;
+use crate::tasks::resolver::ResolverAction;
 
 use super::*;
 
@@ -172,7 +172,7 @@ impl TorrentOperator<'_> {
         // Now that the magnet has been summoned into the DB,
         // we should let the resolver know about it.
         self.state
-            .resolver
+            .resolver_tx
             .send(ResolverAction::Resolve(magnet))
             .expect("resolver sender channel has been closed");
 
@@ -315,7 +315,7 @@ impl TorrentOperator<'_> {
 
         // Cancel any pending resolution operation
         self.state
-            .resolver
+            .resolver_tx
             .send(ResolverAction::Cancel(
                 TorrentID::new(torrent.torrent_id.clone()).expect("Invalid TorrentID"),
             ))

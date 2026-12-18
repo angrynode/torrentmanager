@@ -9,6 +9,8 @@ use hightorrent_api::{
     hightorrent::{Torrent, TorrentID},
 };
 
+pub type ProgressTrackerMessage = HashMap<TorrentID, u8>;
+
 pub struct ProgressTracker {
     /// Client for qbittorrent
     client: QBittorrentClient,

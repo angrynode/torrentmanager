@@ -1,15 +1,15 @@
-use std::collections::HashMap;
-
-use hightorrent_api::hightorrent::{SingleTarget, TorrentContent, TorrentID, TorrentList};
+use hightorrent_api::hightorrent::{SingleTarget, TorrentContent, TorrentList};
 use hightorrent_api::{Api, QBittorrentClient};
 use snafu::prelude::*;
 use toasty::Db;
-use tokio::sync::broadcast::Sender;
-use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::broadcast;
+use tokio::sync::mpsc;
 
 use crate::config::AppConfig;
 use crate::extractors::user::User;
-use crate::resolver::ResolverAction;
+use crate::tasks::DisjointBackgroundChannels;
+use crate::tasks::progress_tracker::ProgressTrackerMessage;
+use crate::tasks::resolver::ResolverAction;
 
 mod context;
 pub use context::AppStateContext;
@@ -41,20 +41,21 @@ pub struct AppState {
     pub torrent_client: QBittorrentClient,
 
     /// MagnetLink resolver.
-    pub resolver: UnboundedSender<ResolverAction>,
+    pub resolver_tx: mpsc::UnboundedSender<ResolverAction>,
 
     /// Broadcast channel for torrent progress to HTTP clients.
     ///
-    /// More details in [`crate::progress_tracker::ProgressTracker`]
-    pub progress_tracker: Sender<HashMap<TorrentID, u8>>,
+    /// More details in [`crate::tasks::progress_tracker::ProgressTracker`]
+    pub progress_tracker_tx: broadcast::Sender<ProgressTrackerMessage>,
 }
 
 impl AppState {
     pub async fn new(
         config: AppConfig,
-        resolver: UnboundedSender<ResolverAction>,
-        progress_tracker: Sender<HashMap<TorrentID, u8>>,
-    ) -> Result<Self, AppStateError> {
+    ) -> Result<(Self, DisjointBackgroundChannels), AppStateError> {
+        let (resolver_tx, resolver_rx) = mpsc::unbounded_channel();
+        let (progress_tracker_tx, _progress_tracker_rx) = broadcast::channel(100);
+
         // TODO: config for torrent backend
 
         let torrent_client = QBittorrentClient::new_not_logged_in(
@@ -78,14 +79,21 @@ impl AppState {
             .await
             .context(LoggerSnafu)?;
 
-        Ok(Self {
+        let state = Self {
             config,
             database,
             logger,
             torrent_client,
-            resolver,
-            progress_tracker,
-        })
+            resolver_tx,
+            progress_tracker_tx: progress_tracker_tx.clone(),
+        };
+
+        let channels = DisjointBackgroundChannels {
+            resolver_rx,
+            progress_tracker_tx,
+        };
+
+        Ok((state, channels))
     }
 
     pub fn free_space(&self) -> Result<FreeSpace, AppStateError> {

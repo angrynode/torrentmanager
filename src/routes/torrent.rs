@@ -246,7 +246,7 @@ pub async fn download(
 pub async fn progress_tracker_sse(
     context: AppStateContext,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    let mut rx = context.state.progress_tracker.subscribe();
+    let mut rx = context.state.progress_tracker_tx.subscribe();
 
     Sse::new(try_stream! {
         // When the client connects, we send the progress of all torrents.

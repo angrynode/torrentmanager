@@ -7,15 +7,12 @@ pub mod components;
 pub mod config;
 pub mod database;
 pub mod extractors;
-pub mod importer;
 pub mod middleware;
-pub mod progress_tracker;
-pub mod resolver;
 pub mod routes;
 pub mod state;
+pub mod tasks;
 
 use state::error::AppStateError;
-use tokio::sync::broadcast;
 
 use crate::database::operator::DatabaseOperator;
 
@@ -67,50 +64,12 @@ where
     L: Listener,
     L::Addr: std::fmt::Debug,
 {
-    // Create a channel so the webapp can let the resolver know
-    // to resolve new magnets.
-    let (resolver_tx, resolver_rx) = tokio::sync::mpsc::unbounded_channel();
-
-    let (progress_tracker_tx, _progress_tracker_rx) = broadcast::channel(100);
-
-    let state = state::AppState::new(config, resolver_tx, progress_tracker_tx.clone()).await?;
+    let (state, disjoint_channels) = state::AppState::new(config).await?;
 
     state.apply_migrations(MIGRATIONS).await?;
+    tasks::start_background_tasks(&state, disjoint_channels).await;
 
-    let app = router(state.clone());
-
-    let state_2 = state.clone();
-
-    tokio::task::spawn(async move {
-        // Spawn the background task to resolve magnets
-        resolver::Resolver::new(state_2, resolver_rx)
-            .await
-            .serve()
-            .await
-    });
-
-    let state_3 = state.clone();
-
-    tokio::task::spawn(async move {
-        // Spawn the background task to resolve magnets
-        importer::Importer::new(DatabaseOperator {
-            state: state_3,
-            user: None,
-        })
-        .serve()
-        .await
-    });
-
-    let state_4 = state.clone();
-
-    tokio::task::spawn(async move {
-        // Spawn the background task to track torrent download progress
-        // and let HTTP clients know about it.
-        progress_tracker::ProgressTracker::new(state_4.torrent_client, progress_tracker_tx)
-            .serve()
-            .await
-    });
-
+    let app = router(state);
     axum::serve(listener, app.into_make_service())
         .await
         .unwrap();

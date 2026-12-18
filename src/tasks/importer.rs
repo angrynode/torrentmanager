@@ -22,7 +22,7 @@ use crate::database::{
 #[derive(Debug, Snafu)]
 pub enum ImporterError {
     #[snafu(display("Failed to list torrents from the Bittorrent backend"))]
-    API { source: hightorrent_api::ApiError },
+    Api { source: hightorrent_api::ApiError },
     #[snafu(display(
         "Failed to compute content folder destination path from the DB for folder `{name}` (ID {id})"
     ))]
@@ -188,7 +188,7 @@ impl Importer {
             .torrent_client
             .list()
             .await
-            .context(APISnafu)?;
+            .context(ApiSnafu)?;
 
         let not_in_api: Vec<DBTorrent> = db_torrents
             .iter()
