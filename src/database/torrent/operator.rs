@@ -174,11 +174,11 @@ impl TorrentOperator<'_> {
     }
 
     /// Import a torrent file. If there was previously an unresolved magnet
-    /// with the same torrent ID, the previous folder will be overriden.
+    /// with the same torrent ID, the previously-selected `ContentFolder` will be overriden.
     ///
     /// Fails if:
     ///
-    /// - the torrent is already imported (and resolved if it was a magnet link)
+    /// - the torrent is already resolved
     /// - the torrent file is invalid
     pub async fn import_torrent(
         &self,
@@ -197,7 +197,7 @@ impl TorrentOperator<'_> {
                 .context(DBSnafu)?
         {
             return self
-                .update_from_torrent_file(already_torrent, folder, torrent)
+                .resolve_manually(already_torrent, folder, torrent)
                 .await;
         }
 
@@ -258,11 +258,14 @@ impl TorrentOperator<'_> {
         Ok(torrent)
     }
 
-    /// Internal method used by `import_torrent`.
+    /// Internal method used by `import_torrent`:
     ///
-    /// Resolves a magnet to a torrent, or if it's already resolved, errors because of duplicate.
-    /// Also updates the associated content folder.
-    async fn update_from_torrent_file(
+    /// - updates a magnet link to a fully-resolved torrent file
+    /// - cancels any background magnet resolution task
+    /// - updates the requested destination `ContentFolder` with a new value
+    ///
+    /// Fails if the `Torrent` was already resolved (already has a `torrent_file`).
+    async fn resolve_manually(
         &self,
         mut torrent: Torrent,
         folder: ContentFolder,
@@ -292,7 +295,7 @@ impl TorrentOperator<'_> {
         let mut update = torrent
             .update()
             .torrent_file(Some(file.to_vec()))
-            .status(TorrentStatus::Downloading);
+            .status(TorrentStatus::PendingValidation);
 
         // Override previous folder if needed
         if folder_operation_log.is_some() {
