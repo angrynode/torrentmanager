@@ -1,3 +1,4 @@
+use debounced_error::AsDebounceKey;
 use hightorrent_api::hightorrent::{MagnetLink, TorrentFile, TorrentID};
 
 use crate::database::content_folder::ContentFolder;
@@ -79,5 +80,13 @@ impl TorrentStatus {
 impl std::fmt::Display for TorrentStatus {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}", self)
+    }
+}
+
+impl AsDebounceKey for crate::database::torrent::Torrent {
+    type Key = hightorrent_api::hightorrent::TorrentID;
+
+    fn as_debounce_key(&self) -> Self::Key {
+        self.torrent_id()
     }
 }

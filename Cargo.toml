@@ -3,6 +3,10 @@ name = "torrentmanager-axum"
 version = "0.1.0"
 edition = "2024"
 
+[workspace]
+resolver = "3"
+members = [ "crates/debounced_error" ]
+
 [lib]
 name = "torrentmanager"
 path = "src/lib.rs"
@@ -31,11 +35,6 @@ clap = { version = "4.6.1", features = ["derive"] }
 # Reduce boilerplate for newtype pattern
 derive_more = { version = "2.1.1", features = ["display"] }
 env_logger = "0.11.10"
-# Interactions with the torrent client
-# Comment/uncomment below for development version
-# hightorrent_api = { path = "../hightorrent_api" }
-hightorrent_api = { git = "https://github.com/angrynode/hightorrent_api", branch = "main" }
-# hightorrent_api = { version = "0.4.0" }
 log = "0.4.29"
 # rqbit torrent client to resolve magnets
 librqbit = { git = "https://github.com/ikatson/rqbit" }
@@ -47,8 +46,6 @@ librqbit = { git = "https://github.com/ikatson/rqbit" }
 serde = { version = "1.0.228", features = ["derive", "rc"] }
 # (De)serialization for operations log
 serde_json = { version = "1" }
-# Error declaration/context
-snafu = "0.9"
 # Serve static assets directly from the binary
 # Using dev branch because of: https://github.com/M4SS-Code/static-serve/pull/8
 # static-serve = "0.3.0"
@@ -79,12 +76,34 @@ futures-util = "0.3.34"
 async-stream = "0.3.6"
 
 # WIP: start migrating to tracing
-tracing = { version = "0.1.44", features = ["log"] }
+tracing = { workspace = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
-jiff = "1.1.1"
+
+# Workspace dependencies
+hightorrent_api = { workspace = true }
+snafu = { workspace = true }
+
+# Internal crates
+debounced_error = { path = "crates/debounced_error", features = [ "hightorrent" ] }
 
 [dev-dependencies]
 async-tempfile = "0.7"
 
 [profile.dev]
 debug = false
+
+[workspace.dependencies]
+# Interactions with the torrent client
+# Comment/uncomment below for development version
+# hightorrent_api = { path = "../hightorrent_api" }
+hightorrent_api = { git = "https://github.com/angrynode/hightorrent_api", branch = "main" }
+# hightorrent_api = { version = "0.4.0" }
+
+# Date/time manipulation
+jiff = "1.1.1"
+
+# Error declaration/context
+snafu = "0.9"
+
+# Structured logging
+tracing = { version = "0.1.44", features = ["log"] }

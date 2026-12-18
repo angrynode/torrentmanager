@@ -1,0 +1,18 @@
+[package]
+name = "debounced_error"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "debounced_error"
+path = "src/lib.rs"
+
+[dependencies]
+jiff = { workspace = true }
+hightorrent_api = { workspace = true, optional = true }
+snafu = { workspace = true }
+tracing = { workspace = true }
+
+[features]
+default = [ "hightorrent" ]
+hightorrent = [ "dep:hightorrent_api" ]

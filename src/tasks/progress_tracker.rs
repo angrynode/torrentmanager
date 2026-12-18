@@ -1,3 +1,4 @@
+use debounced_error::*;
 use std::collections::HashMap;
 use std::time::Duration;
 use tokio::{sync::broadcast::Sender, time::sleep};
@@ -6,8 +7,6 @@ use hightorrent_api::{
     Api, QBittorrentClient,
     hightorrent::{Torrent, TorrentID},
 };
-
-use crate::state::debouncer::*;
 
 pub type ProgressTrackerMessage = HashMap<TorrentID, u8>;
 

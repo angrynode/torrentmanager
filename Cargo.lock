@@ -1317,6 +1317,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "debounced_error"
+version = "0.1.0"
+dependencies = [
+ "hightorrent_api",
+ "jiff 1.1.1",
+ "snafu",
+ "tracing",
+]
+
+[[package]]
 name = "der"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5570,11 +5580,11 @@ dependencies = [
  "camino",
  "chrono",
  "clap",
+ "debounced_error",
  "derive_more",
  "env_logger",
  "futures-util",
  "hightorrent_api",
- "jiff 1.1.1",
  "librqbit",
  "log",
  "serde",

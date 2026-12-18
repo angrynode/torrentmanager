@@ -1,4 +1,5 @@
 use camino::{Utf8Path, Utf8PathBuf};
+use debounced_error::*;
 use hightorrent_api::{
     Api,
     hightorrent::{Torrent as ApiTorrent, TorrentID},
@@ -15,7 +16,6 @@ use crate::database::{
     torrent::{Torrent as DBTorrent, TorrentError, TorrentStatus},
     torrent_content_file::{TorrentContentFile, TorrentContentFileError},
 };
-use crate::state::debouncer::*;
 
 #[derive(Debug, Snafu)]
 pub enum ImporterError {

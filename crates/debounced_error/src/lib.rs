@@ -25,8 +25,8 @@ pub enum DebouncedResult<T, E> {
 /// easier:
 ///
 /// ```rust
+/// use debounced_error::*;
 /// use snafu::{Whatever, whatever};
-/// use torrentmanager::state::debouncer::*;
 /// let mut prev_error = DebouncedError::hours(1);
 ///
 /// fn result_fail(fail: bool) -> Result<(), Whatever> {
@@ -111,8 +111,8 @@ impl DebouncedError {
 /// argument for the related key. For example:
 ///
 /// ```rust
+/// use debounced_error::*;
 /// use snafu::{Whatever, whatever};
-/// use torrentmanager::state::debouncer::*;
 /// let mut prev_error = DebouncedErrorMap::<u8>::hours(1);
 ///
 /// fn result_fail(fail: bool) -> Result<(), Whatever> {
@@ -240,7 +240,6 @@ macro_rules! log_error {
         tracing::error!("{msg}");
     };
 }
-pub use log_error;
 
 #[macro_export]
 macro_rules! debounce_error {
@@ -293,7 +292,6 @@ macro_rules! debounce_error {
         }
     };
 }
-pub use debounce_error;
 
 pub trait DebounceKey: Clone + std::fmt::Debug + Eq + Hash {}
 impl<T: Clone + std::fmt::Debug + Eq + Hash> DebounceKey for T {}
@@ -304,14 +302,7 @@ pub trait AsDebounceKey {
     fn as_debounce_key(&self) -> Self::Key;
 }
 
-impl AsDebounceKey for crate::database::torrent::Torrent {
-    type Key = hightorrent_api::hightorrent::TorrentID;
-
-    fn as_debounce_key(&self) -> Self::Key {
-        self.torrent_id()
-    }
-}
-
+#[cfg(feature = "hightorrent")]
 impl AsDebounceKey for hightorrent_api::hightorrent::Torrent {
     type Key = hightorrent_api::hightorrent::TorrentID;
 
