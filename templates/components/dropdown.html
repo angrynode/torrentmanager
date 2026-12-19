@@ -1,0 +1,28 @@
+<div class="dropdown">
+  <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Actions
+  </button>
+  <ul class="dropdown-menu">
+{% for action in actions %}
+{% match action %}
+{% when DropDownAction::CreateSubfolder { .. } %}
+<li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#createSubFolder">Create a subfolder</a></li>
+{% when DropDownAction::ImportMagnetLink { .. } %}
+<li><a class="dropdown-item" data-bs-toggle="modal" data-bs-target="#importMagnetLink" href="#">Import magnet link</a></li>
+{% when DropDownAction::ImportTorrentFile { .. } %}
+<li><a class="dropdown-item" data-bs-toggle="modal" data-bs-target="#importTorrentFile" href="#">Import torrent file</a></li>
+{% endmatch %}
+{% endfor %}
+  </ul>
+</div>
+
+{% for action in actions %}
+{% match action %}
+{% when DropDownAction::CreateSubfolder { parent_id } %}
+  {% include "dropdown/modal_create_subfolder.html" %}
+{% when DropDownAction::ImportMagnetLink { parent_id, parent_name } %}
+  {% include "dropdown/modal_import_magnet_link.html" %}
+{% when DropDownAction::ImportTorrentFile { parent_id, parent_name }%}
+  {% include "dropdown/modal_import_torrent_file.html" %}
+{% endmatch %}
+{% endfor %}

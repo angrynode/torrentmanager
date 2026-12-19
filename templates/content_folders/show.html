@@ -48,9 +48,7 @@
       </div>
 
       <div class="col-md-2 text-end">
-        {% block actions_buttons %}
-          {% include "content_folders/dropdown_actions.html" %}
-        {% endblock actions_buttons %}
+        {{ dropdown | safe }}
       </div>
     </div>
 
@@ -82,18 +80,4 @@
       </div>
     </div>
   </div> 
-
-  <div class="modal fade" id="createSubFolder" tabindex="-1" aria-labelledby="createSubFolderLabel" aria-hidden="false">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h1 class="modal-title fs-5" id="staticBackdropLabel">Create sub-folder</h1>
-        </div>
-        <div class="modal-body">
-          {% block content_folder_form %}{% include "form.html" %}{% endblock content_folder_form %}
-        </div>
-      </div>
-    </div>
-  </div>
-
 {% endblock %}

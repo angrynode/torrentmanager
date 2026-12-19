@@ -10,6 +10,7 @@ use serde_with::serde_as;
 use snafu::prelude::*;
 
 use crate::components::alert::Alert;
+use crate::components::dropdown::DropDown;
 use crate::components::entry::Entry;
 use crate::database::content_folder;
 use crate::database::content_folder::ContentFolder;
@@ -58,6 +59,8 @@ pub struct ContentFolderShowTemplate {
     // Entries inside the folder (children `ContentFolder` and `TorrentContentFile`), or which
     // could be imported inside the folder (`TorrentContent` pending validation).
     pub entries: Vec<Entry>,
+    // Dropdown actions which can be performed on the folder
+    pub dropdown: DropDown,
 }
 
 impl ContentFolderShowTemplate {
@@ -71,6 +74,8 @@ impl ContentFolderShowTemplate {
             entries,
         } = folder;
 
+        let dropdown = DropDown::from_opt_folder(folder.as_ref());
+
         Self {
             flash: None,
             folder,
@@ -80,6 +85,7 @@ impl ContentFolderShowTemplate {
             moving_torrent,
             alerts,
             entries,
+            dropdown,
         }
     }
 }

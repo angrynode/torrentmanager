@@ -1,0 +1,30 @@
+<div class="modal fade" id="createSubFolder" tabindex="-1" aria-labelledby="createSubFolderLabel" aria-hidden="false">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h1 class="modal-title fs-5" id="staticBackdropLabel">Create sub-folder</h1>
+      </div>
+      <div class="modal-body">
+        <form method="POST" accept-charset="utf-8">
+          <div class="form-group">
+            <label for="name" class="form-label">Name</label>
+            <input 
+              type="text"
+              class="form-control"
+              name="name"
+              id="name"
+            />
+          </div> 
+
+          {% if let Some(parent_id) = parent_id %}
+          <input type="hidden" id="parent_id" name="parent_id" value="{{ parent_id }}" />
+          {% endif %}
+
+          <div class="text-center mt-4">
+            <input type="Submit" class="btn btn-success" value="Create folder">
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
