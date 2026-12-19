@@ -78,11 +78,9 @@
             {% block system_list %}
               {% for entry in entries %}
                 {{ entry|safe }}
-              {% endfor %}
-
-              {% if entries.is_empty () %}
+              {% else %}
                 {% include "shared/empty_state.html" %}
-              {% endif %}
+              {% endfor %}
             {% endblock system_list %}
           </ul>
         </div>
