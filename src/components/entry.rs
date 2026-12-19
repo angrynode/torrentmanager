@@ -8,7 +8,7 @@ use crate::database::{
 
 /// A line in the folder. it can be an ContentFolder, TorrentContentfile (in DB) or TorrentContent (from torrent backend)
 #[derive(Template, Clone, Debug)]
-#[template(path = "content_folders/entry.html")]
+#[template(path = "components/entry.html")]
 pub enum Entry {
     /// It's an folder who savec in the database
     ContentFolder { id: u64, name: String, href: String },

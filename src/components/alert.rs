@@ -4,7 +4,7 @@ use crate::components::theme::BootstrapVariant;
 
 /// An reusable Alert
 #[derive(Template, Clone, Debug)]
-#[template(path = "shared/alert.html")]
+#[template(path = "components/alert.html")]
 pub struct Alert {
     /// Strong element in front of title
     pub strong: Option<String>,
