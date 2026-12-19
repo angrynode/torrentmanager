@@ -59,11 +59,6 @@
         <div class="p-4">
           <div class="d-flex align-items-center mb-4">
             <h4 class="mb-0">{% block folder_title %}{% if let Some(folder) = folder %}{{ folder.name }}{% endif %}{% endblock folder_title %}</h4>
-            <div class="ms-4">
-              {% if breadcrumbs is defined %}
-              <a class="btn btn-dark" href="/folders{% if let Some(parent) = breadcrumbs.iter().rev().collect::<Vec<_>>().get(1) %}/{{ parent.path }}{% endif %}">Go up</a>
-              {% endif %}
-            </div>
           </div>
 
           {% if !torrents.is_empty() %}
