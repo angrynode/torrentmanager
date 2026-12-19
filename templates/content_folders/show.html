@@ -30,7 +30,7 @@
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb mb-0">
               <li class="breadcrumb-item">
-                <a href="/">
+                <a href="/folders{{ query_moving_torrent() }}">
                   {% if ancestors.is_empty() && folder.is_none() %}<strong>Folders</strong>
                   {% else %}Folders
                   {% endif %}

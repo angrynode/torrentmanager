@@ -17,7 +17,7 @@ pub enum FolderViewError {
     MovingTorrent { id: u64, source: TorrentError },
     #[snafu(display("Failed to load the Content Folder with {id}"))]
     FolderNotFound { id: u64 },
-    #[snafu(display("Failed to load the Content Folder lis "))]
+    #[snafu(display("Failed to load the Content Folder list"))]
     ContentFolderList { source: ContentFolderError },
     #[snafu(display("Failed to list torrents for folder"))]
     TorrentList { source: TorrentError },
@@ -46,16 +46,33 @@ pub struct FolderView {
 
 impl FolderView {
     /// Loads the top-most folder view, which is not a folder and may not have parents.
-    pub async fn index(operator: &ContentFolderOperator<'_>) -> Result<Self, ContentFolderError> {
+    pub async fn index(
+        operator: &ContentFolderOperator<'_>,
+        moving_id: Option<u64>,
+    ) -> Result<Self, FolderViewError> {
+        let moving_torrent = match moving_id {
+            Some(id) => Some(
+                operator
+                    .torrent()
+                    .get(id)
+                    .await
+                    .context(MovingTorrentSnafu { id })?,
+            ),
+            None => None,
+        };
+
+        let query = moving_torrent
+            .as_ref()
+            .map(|t| format!("?moving_id={}", t.id))
+            .unwrap_or_default();
+
         let entries = operator
             .list()
-            .await?
+            .await
+            .context(ContentFolderListSnafu)?
             .into_iter()
-            .filter_map(|x| match x.parent_id {
-                Some(_) => None,
-                None => Some(x),
-            })
-            .map(|child| Entry::folder(child, ""))
+            .filter(|x| x.parent_id.is_none())
+            .map(|child| Entry::folder(child, &query))
             .collect();
 
         Ok(Self {
@@ -63,7 +80,7 @@ impl FolderView {
             torrents: vec![],
             alerts: vec![],
             folder: None,
-            moving_torrent: None,
+            moving_torrent,
             entries,
         })
     }

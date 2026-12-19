@@ -133,18 +133,24 @@ pub async fn show(
 
 pub async fn index(
     context: AppStateContext,
+    Query(moving): Query<MoveTorrentQuery>,
     status: StatusCookie,
 ) -> Result<FlashTemplate<ContentFolderShowTemplate>, AppStateError> {
-    let view = content_folder::FolderView::index(&context.db.content_folder()).await?;
+    let view = content_folder::FolderView::index(&context.db.content_folder(), moving.moving_id)
+        .await
+        .context(ContentFolderViewSnafu)?;
     Ok(status.with_template(ContentFolderShowTemplate::new(context, view)))
 }
 
 pub async fn create_folder(
     context: AppStateContext,
     jar: CookieJar,
+    Query(moving): Query<MoveTorrentQuery>,
     Form(form): Form<ContentFolderForm>,
 ) -> Result<Result<FlashRedirect, ContentFolderShowTemplate>, AppStateError> {
-    let view = content_folder::FolderView::index(&context.db.content_folder()).await?;
+    let view = content_folder::FolderView::index(&context.db.content_folder(), moving.moving_id)
+        .await
+        .context(ContentFolderViewSnafu)?;
     match context
         .db
         .content_folder()
@@ -160,7 +166,13 @@ pub async fn create_folder(
                 ),
             );
 
-            let uri = format!("/folders/{}", created.id);
+            let query = moving
+                .moving_id
+                .as_ref()
+                .map(|t| format!("?moving_id={}", t))
+                .unwrap_or_default();
+
+            let uri = format!("/folders/{}{}", created.id, query);
             Ok(Ok(status.redirect(&uri)))
         }
         Err(error) => {
@@ -176,6 +188,7 @@ pub async fn create_subfolder(
     context: AppStateContext,
     jar: CookieJar,
     Path(id): Path<u64>,
+    Query(moving): Query<MoveTorrentQuery>,
     Form(form): Form<ContentFolderForm>,
 ) -> Result<Result<FlashRedirect, ContentFolderShowTemplate>, AppStateError> {
     let view = content_folder::FolderView::from_id(&context.db.content_folder(), id, None)
@@ -196,7 +209,13 @@ pub async fn create_subfolder(
                 ),
             );
 
-            let uri = format!("/folders/{}", created.id);
+            let query = moving
+                .moving_id
+                .as_ref()
+                .map(|t| format!("?moving_id={}", t))
+                .unwrap_or_default();
+
+            let uri = format!("/folders/{}{}", created.id, query);
             Ok(Ok(status.redirect(&uri)))
         }
         Err(error) => {
